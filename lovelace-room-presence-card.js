@@ -27,6 +27,8 @@
 //       room: sensor.room_presence_bill  # optional: enables per-person "since"
 //   show_since: true
 //   since: room                          # room | member | none
+//   scroll: auto                         # auto | always | never (see below)
+//   scroll_breakpoint: 768               # px; with auto, the list scrolls at this width and above
 //   empty_text: No rooms occupied        # "" hides the card when nothing is shown
 //   tap_action: { action: more-info }    # also hold_action, double_tap_action
 //   colors:                              # CSS colors, or bare theme names (red, primary)
@@ -50,6 +52,8 @@ const DEFAULTS = {
   show_since: true,
   since: "room",
   empty_text: "No rooms occupied",
+  scroll: "auto",
+  scroll_breakpoint: 768,
   people: [],
   tap_action: { action: "more-info" },
   hold_action: { action: "none" },
@@ -92,6 +96,7 @@ class RoomPresenceCard extends HTMLElement {
     check(config.sort, ["config", "occupied_first", "name"], "sort");
     check(config.image, ["area", "none"], "image");
     check(config.since, ["room", "member", "none"], "since");
+    check(config.scroll, ["auto", "always", "never"], "scroll");
     check((config.members || {}).display, ["avatar", "name", "icon", "avatar_name"], "members.display");
 
     const members = {
@@ -172,6 +177,7 @@ class RoomPresenceCard extends HTMLElement {
         /* When the dashboard gives the card a fixed height (grid_options rows), the list scrolls inside it. */
         .list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
         .title, .empty-text { flex: none; }
+        ${this._noScrollCss()}
         .title {
           padding: 8px ${grid ? "8px" : "16px"} 4px;
           font-size: var(--ha-card-header-font-size, 20px); font-weight: 500; line-height: 1.3;
@@ -237,6 +243,22 @@ class RoomPresenceCard extends HTMLElement {
         <div class="empty-text" hidden></div>
       </ha-card>`;
     if (c.title) this.shadowRoot.querySelector(".title").textContent = c.title;
+  }
+
+  // With a fixed height the list scrolls inside the card. On a phone that is
+  // awkward, so by default (scroll: auto) the card shows every room below the
+  // breakpoint instead; "never" does so at every width.
+  _noScrollCss() {
+    const c = this._config;
+    if (c.scroll === "always") return "";
+    const rules = `
+          :host { height: auto; }
+          ha-card { height: auto; overflow: visible; }
+          .list { overflow: visible; }`;
+    if (c.scroll === "never") return rules;
+    const bp = Number(c.scroll_breakpoint) > 0 ? Number(c.scroll_breakpoint) : 768;
+    return `@media (max-width: ${bp - 1}px) {${rules}
+        }`;
   }
 
   // ---- data lookups ----
@@ -627,6 +649,12 @@ class RoomPresenceCard extends HTMLElement {
               { value: "member", label: "Each person" },
               { value: "none", label: "None" },
             ]),
+            select("scroll", [
+              { value: "auto", label: "Auto (off on phones)" },
+              { value: "always", label: "Always" },
+              { value: "never", label: "Never" },
+            ]),
+            { name: "scroll_breakpoint", selector: { number: { min: 320, max: 2000, mode: "box", unit_of_measurement: "px" } } },
             { name: "empty_text", selector: { text: {} } },
           ],
         },

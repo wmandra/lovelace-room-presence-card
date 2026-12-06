@@ -115,6 +115,17 @@ def check(name, got, want):
     print(("PASS " if ok else "FAIL ") + name + ("" if ok else f"\n   got  {got!r}\n   want {want!r}"))
     return ok
 
+SCROLL = """async(cfg)=>{
+  const S=(s,a={})=>({state:s,attributes:a,last_changed:new Date().toISOString()});
+  const rooms=Array.from({length:14},(_,i)=>({entity:'binary_sensor.r'+i}));
+  const st={};rooms.forEach(r=>st[r.entity]=S('on',{family_members:'empty'}));
+  const box=document.createElement('div');box.style.cssText='height:240px;width:400px';document.body.appendChild(box);
+  const e=document.createElement('room-presence-card');box.appendChild(e);e.setConfig({rooms,...cfg});e.hass={states:st,locale:{language:'en'}};
+  const list=e.shadowRoot.querySelector('.list');
+  const r={overflow:getComputedStyle(list).overflowY,height:Math.round(e.getBoundingClientRect().height),scrolls:list.scrollHeight>list.clientHeight};
+  box.remove();return r;
+}"""
+
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
@@ -125,6 +136,16 @@ async def main():
         await page.goto("http://card.test/")
         await page.add_script_tag(content=JS)
         o = await page.evaluate(EVALUATE)
+        o["scroll"] = {}
+        for width in (1000, 500):
+            await page.set_viewport_size({"width": width, "height": 800})
+            for mode in ("auto", "always", "never"):
+                o["scroll"][f"{mode}@{width}"] = await page.evaluate(SCROLL, {"scroll": mode})
+        await page.set_viewport_size({"width": 700, "height": 800})
+        o["scroll"]["bp@700"] = await page.evaluate(SCROLL, {"scroll": "auto", "scroll_breakpoint": 600})
+        o["scroll"]["bp@700 high"] = await page.evaluate(SCROLL, {"scroll": "auto", "scroll_breakpoint": 900})
+        await page.set_viewport_size({"width": 1000, "height": 800})
+        o["bad_scroll"] = await page.evaluate("()=>{try{document.createElement('room-presence-card').setConfig({rooms:[{entity:'a'}],scroll:'x'});return 'no error'}catch(e){return 'error'}}")
         await b.close()
 
     results = []
@@ -165,6 +186,15 @@ async def main():
     t("chips grid text is white over a picture", o["chips_grid"], "rgb(255, 255, 255)")
     t("fixed height honored, list scrolls", [o["fixed"][0], o["fixed"][1], o["fixed"][2], o["fixed"][3]], [240, 240, "auto", True])
     t("auto height grows with content", o["auto"][0], True)
+    sc = o["scroll"]
+    scrolling = lambda r: [r["overflow"], r["height"], r["scrolls"]] == ["auto", 240, True]
+    growing = lambda r: r["overflow"] == "visible" and r["height"] > 240
+    t("scroll auto: scrolls at tablet and desktop width", scrolling(sc["auto@1000"]), True)
+    t("scroll auto: shows every room on a phone", growing(sc["auto@500"]), True)
+    t("scroll always", [scrolling(sc["always@1000"]), scrolling(sc["always@500"])], [True, True])
+    t("scroll never", [growing(sc["never@1000"]), growing(sc["never@500"])], [True, True])
+    t("scroll breakpoint", [scrolling(sc["bp@700"]), growing(sc["bp@700 high"])], [True, True])
+    t("bad scroll value", o["bad_scroll"], "error")
     t("more-info on room sensor", o["more_info"], ["binary_sensor.k", "binary_sensor.k"])
     t("per-room action override", o["per_room"], [["/lovelace/rooms"], ["binary_sensor.b"]])
     t("action none", o["none"], [0, True])

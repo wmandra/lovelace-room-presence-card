@@ -93,6 +93,8 @@ A room sensor without that attribute simply shows no people.
 | `people` | none | Map a member name to a person entity (see below). |
 | `show_since` | `true` | Show when the room became occupied or empty. |
 | `since` | `room` | `room`, `member` (each person's own time, needs `people[].room`), or `none`. |
+| `scroll` | `auto` | What a fixed card height does to a long list. `auto` scrolls the list inside the card on tablets and desktops and shows every room on phones; `always` and `never` do it at every width. |
+| `scroll_breakpoint` | `768` | Width in pixels at and above which `auto` scrolls. |
 | `empty_text` | `No rooms occupied` | Shown when no rooms are visible. Set to `""` to hide the card instead. |
 | `tap_action` | `more-info` | Standard action; opens the room sensor. |
 | `hold_action` | `none` | Standard action. |
@@ -143,8 +145,15 @@ stays white so it remains readable.
 ## Card height
 
 The card is as tall as its content by default. If you give it a fixed height with
-`grid_options` (for example `rows: 4`), the card keeps that height and the list
-scrolls inside it. Use `rows: auto`, or leave it out, to show every room.
+`grid_options` (for example `rows: 4`), the list scrolls inside the card on tablets
+and desktops. On phones (below `scroll_breakpoint`, 768 px) the card shows every
+room instead, which usually suits a single narrow column better. Use `scroll:
+always` to scroll at every width, or `scroll: never` to show every room at every
+width. With `rows: auto`, or no `rows`, the card always shows every room.
+
+When the list is not scrolling, a card with a fixed `rows` value can be taller than
+the space the dashboard reserved for it. If the cards below it overlap on your
+phone, give the card `rows: auto` there with a screen visibility rule.
 
 ## Development
 
