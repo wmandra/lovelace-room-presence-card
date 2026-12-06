@@ -15,7 +15,7 @@ icons.
 - Occupied rooms are highlighted, empty rooms are dimmed, or hidden with
   `only_occupied`.
 - "since 4:02 PM" for the room, or for each person.
-- People shown as avatars, names or icons; names are matched to person entities
+- People shown as avatars, names, icons, or avatars with names; names are matched to person entities
   automatically.
 - Filter by floor, sort by name or occupied first.
 - Colors accept CSS values or bare theme names (`red`, `primary`, `green`).
@@ -87,7 +87,7 @@ A room sensor without that attribute simply shows no people.
 | `floor` | none | Only rooms whose area is on these floors. A floor id, a floor name, or a list. |
 | `sort` | `config` | `config` (as listed), `occupied_first`, or `name`. |
 | `image` | `area` | `area` uses the area picture, `none` never shows pictures. |
-| `members.display` | `avatar` | `avatar`, `name`, or `icon`. |
+| `members.display` | `avatar` | `avatar`, `name`, `icon`, or `avatar_name` (picture with the name beside it). |
 | `members.attribute` | `family_members` | Attribute of the room sensor listing who is there. |
 | `members.unknown_label` | `Guest` | Name used when the room is occupied by someone unidentified. |
 | `people` | none | Map a member name to a person entity (see below). |
@@ -139,6 +139,12 @@ and `none`.
 Values are CSS colors, `var(--theme-variable)`, or bare theme names such as
 `red`, which means `var(--red-color)`. Text over a picture in the grid layout
 stays white so it remains readable.
+
+## Card height
+
+The card is as tall as its content by default. If you give it a fixed height with
+`grid_options` (for example `rows: 4`), the card keeps that height and the list
+scrolls inside it. Use `rows: auto`, or leave it out, to show every room.
 
 ## Development
 

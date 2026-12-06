@@ -67,6 +67,23 @@ EVALUATE = """async()=>{
   out.colors=(()=>{const x=mk({colors:{occupied:'red',empty:'#123456'}});const cs=getComputedStyle(x);return [x.shadowRoot.querySelector('style').textContent.includes('--occ: var(--red-color)'),x.shadowRoot.querySelector('style').textContent.includes('--emp: #123456')]})();
   out.errors=['{}','{"rooms":[]}','{"rooms":[{}]}','{"rooms":[{"entity":"a"}],"layout":"x"}','{"rooms":[{"entity":"a"}],"sort":"x"}','{"rooms":[{"entity":"a"}],"members":{"display":"x"}}'].map(j=>{try{document.createElement('room-presence-card').setConfig(JSON.parse(j));return 'no error'}catch(er){return 'error'}});
 
+  // avatar + name
+  e=mk({members:{display:'avatar_name'}});
+  out.chips=[...qa(e,'.item')[0].querySelectorAll('.mchip')].map(c=>[c.querySelector('.mlabel').textContent,c.querySelector('.m img')?.getAttribute('src')]);
+  out.chips_guest=qa(e,'.item')[1].querySelector('.mlabel').textContent;
+  out.chips_class=qa(e,'.item')[0].classList.contains('chips');
+  const gc=mk({layout:'grid',members:{display:'avatar_name'}}); out.chips_grid=getComputedStyle(qa(gc,'.item')[0].querySelector('.mlabel')).color;
+
+  // fixed height (grid_options rows): the list scrolls inside the card
+  const box=document.createElement('div'); box.style.cssText='height:240px;width:400px'; document.body.appendChild(box);
+  const fx=document.createElement('room-presence-card'); box.appendChild(fx);
+  fx.setConfig({rooms:[...rooms,...rooms.map(r=>({entity:r.entity,name:r.entity+'2'}))].map((r,i)=>({...r,entity:r.entity})),layout:'list'}); fx.hass=hassBase();
+  const lst=q(fx,'.list'), hc=q(fx,'ha-card');
+  out.fixed=[Math.round(fx.getBoundingClientRect().height),Math.round(hc.getBoundingClientRect().height),getComputedStyle(lst).overflowY,lst.scrollHeight>lst.clientHeight||qa(fx,'.item').length*50>240];
+  const box2=document.createElement('div'); document.body.appendChild(box2);
+  const au=document.createElement('room-presence-card'); box2.appendChild(au); au.setConfig({rooms}); au.hass=hassBase();
+  out.auto=[au.getBoundingClientRect().height>150, lst.scrollTop===0];
+
   // actions
   e=mk({}); const ev=[]; e.addEventListener('hass-more-info',x=>ev.push(x.detail.entityId));
   const r0=q(e,'.item'); r0.click(); r0.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true})); r0.dispatchEvent(new KeyboardEvent('keydown',{key:'a',bubbles:true}));
@@ -142,6 +159,12 @@ async def main():
     t("list attribute", o["array_attr"], 2)
     t("custom colors", o["colors"], [True, True])
     t("config errors", o["errors"], ["error"] * 6)
+    t("avatar and name chips", o["chips"], [["Bill", "/p/bill.png"], ["Chris", "/p/chris.png"]])
+    t("chips guest label", o["chips_guest"], "Guest")
+    t("chips class", o["chips_class"], True)
+    t("chips grid text is white over a picture", o["chips_grid"], "rgb(255, 255, 255)")
+    t("fixed height honored, list scrolls", [o["fixed"][0], o["fixed"][1], o["fixed"][2], o["fixed"][3]], [240, 240, "auto", True])
+    t("auto height grows with content", o["auto"][0], True)
     t("more-info on room sensor", o["more_info"], ["binary_sensor.k", "binary_sensor.k"])
     t("per-room action override", o["per_room"], [["/lovelace/rooms"], ["binary_sensor.b"]])
     t("action none", o["none"], [0, True])

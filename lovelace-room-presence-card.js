@@ -18,7 +18,7 @@
 //   sort: config                         # config | occupied_first | name
 //   image: area                          # area | none
 //   members:                             # who is in the room
-//     display: avatar                    # avatar | name | icon
+//     display: avatar                    # avatar | name | icon | avatar_name
 //     attribute: family_members          # "bill, chris" | "empty" | "unknown", or a list
 //     unknown_label: Guest               # shown when the room is on but nobody is placed
 //   people:                              # optional: map a member name to a person entity
@@ -92,7 +92,7 @@ class RoomPresenceCard extends HTMLElement {
     check(config.sort, ["config", "occupied_first", "name"], "sort");
     check(config.image, ["area", "none"], "image");
     check(config.since, ["room", "member", "none"], "since");
-    check((config.members || {}).display, ["avatar", "name", "icon"], "members.display");
+    check((config.members || {}).display, ["avatar", "name", "icon", "avatar_name"], "members.display");
 
     const members = {
       display: "avatar",
@@ -162,13 +162,16 @@ class RoomPresenceCard extends HTMLElement {
     this.shadowRoot.innerHTML = `
       <style>
         :host {
-          display: block; min-width: 0;
+          display: block; min-width: 0; height: 100%;
           --occ: ${this._color(c.colors.occupied)};
           --emp: ${this._color(c.colors.empty)};
           --nm: ${this._color(c.colors.name)};
           --sec: ${this._color(c.colors.secondary)};
         }
-        ha-card { box-sizing: border-box; height: 100%; padding: ${grid ? "8px" : "8px 0"}; overflow: hidden; }
+        ha-card { box-sizing: border-box; height: 100%; padding: ${grid ? "8px" : "8px 0"}; overflow: hidden; display: flex; flex-direction: column; }
+        /* When the dashboard gives the card a fixed height (grid_options rows), the list scrolls inside it. */
+        .list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+        .title, .empty-text { flex: none; }
         .title {
           padding: 8px ${grid ? "8px" : "16px"} 4px;
           font-size: var(--ha-card-header-font-size, 20px); font-weight: 500; line-height: 1.3;
@@ -192,6 +195,9 @@ class RoomPresenceCard extends HTMLElement {
         }
         .m + .m { margin-left: -8px; }
         .m img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .mchips { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 10px; min-width: 0; }
+        .mchip { display: flex; align-items: center; gap: 6px; min-width: 0; }
+        .mlabel { font-size: 13px; color: var(--nm); white-space: nowrap; }
         .mnames { font-size: 13px; color: var(--sec); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .micons { display: flex; gap: 2px; --mdc-icon-size: 22px; color: var(--occ); }
         ${
@@ -211,6 +217,8 @@ class RoomPresenceCard extends HTMLElement {
         .members { position: absolute; top: 8px; right: 8px; max-width: calc(100% - 16px); }
         .item:not(.noimg) .mnames { color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
         .item:not(.noimg) .micons { color: #fff; }
+        .item:not(.noimg) .mlabel { color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+        .item.chips .members { top: 6px; }
         .item:not(.noimg) .m { border-color: rgba(255,255,255,.9); }
         .thumb ha-icon { --mdc-icon-size: 40px; opacity: .5; }`
             : `
@@ -411,7 +419,7 @@ class RoomPresenceCard extends HTMLElement {
   _fill(el, item) {
     const c = this._config;
     const none = this._actionFor(item.id, "tap").action === "none";
-    el.className = `item ${item.occupied ? "occupied" : "empty"}${item.image ? "" : " noimg"}${none ? " none" : ""}`;
+    el.className = `item ${item.occupied ? "occupied" : "empty"}${item.image ? "" : " noimg"}${none ? " none" : ""}${c.members.display === "avatar_name" ? " chips" : ""}`;
     el.setAttribute("aria-label", `${item.name}: ${item.occupied ? item.members.map((m) => m.label).join(", ") || c.members.unknown_label : "empty"}`);
 
     const thumb = el.querySelector(".thumb");
@@ -462,6 +470,12 @@ class RoomPresenceCard extends HTMLElement {
       });
       box.appendChild(wrap);
     } else {
+      const withNames = mode === "avatar_name";
+      const holder = withNames ? document.createElement("span") : box;
+      if (withNames) {
+        holder.className = "mchips";
+        box.appendChild(holder);
+      }
       people.forEach((p) => {
         const m = document.createElement("span");
         m.className = "m";
@@ -477,7 +491,18 @@ class RoomPresenceCard extends HTMLElement {
           icon.icon = p.icon;
           m.appendChild(icon);
         }
-        box.appendChild(m);
+        if (withNames) {
+          const chip = document.createElement("span");
+          chip.className = "mchip";
+          chip.appendChild(m);
+          const label = document.createElement("span");
+          label.className = "mlabel";
+          label.textContent = p.label;
+          chip.appendChild(label);
+          holder.appendChild(chip);
+        } else {
+          holder.appendChild(m);
+        }
       });
     }
   }
@@ -614,6 +639,7 @@ class RoomPresenceCard extends HTMLElement {
               { value: "avatar", label: "Avatar" },
               { value: "name", label: "Name" },
               { value: "icon", label: "Icon" },
+              { value: "avatar_name", label: "Avatar and name" },
             ]),
             { name: "attribute", selector: { text: {} } },
             { name: "unknown_label", selector: { text: {} } },
