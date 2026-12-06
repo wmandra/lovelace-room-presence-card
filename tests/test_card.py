@@ -1,0 +1,161 @@
+"""Browser tests for room-presence-card (stubbed hass, headless Chromium).
+
+Run: python tests/test_card.py   (needs `pip install playwright` and
+`playwright install chromium`).
+"""
+import asyncio
+import sys
+from pathlib import Path
+
+from playwright.async_api import async_playwright
+
+JS = (Path(__file__).resolve().parent.parent / "lovelace-room-presence-card.js").read_text()
+
+EVALUATE = """async()=>{
+  const iso=(m)=>new Date(Date.now()-m*60000).toISOString();
+  const S=(s,a={},lc=iso(5))=>({state:String(s),attributes:a,last_changed:lc});
+  const base={
+    'binary_sensor.k':S('on',{friendly_name:'Room Presence Kitchen',family_members:'bill, chris'},iso(30)),
+    'binary_sensor.l':S('on',{friendly_name:'Room Presence Living Room',family_members:'unknown'}),
+    'binary_sensor.b':S('off',{friendly_name:'Room Presence Basement',family_members:'empty'},iso(200)),
+    'binary_sensor.g':S('on',{friendly_name:'Room Presence Garage',family_members:'jessica'}),
+    'binary_sensor.n':S('on',{friendly_name:'Room Presence Nothing'}),
+    'person.bill_mandra':S('home',{friendly_name:'Bill Mandra',entity_picture:'/p/bill.png'}),
+    'person.chris':S('home',{friendly_name:'Chris Mandra',entity_picture:'/p/chris.png'}),
+    'person.jess':S('home',{friendly_name:'Jessica Mandra'}),
+    'sensor.room_bill':S('kitchen',{},iso(12)),
+  };
+  const reg={
+    areas:{kitchen:{area_id:'kitchen',name:'Kitchen',picture:'/api/image/serve/k/512x512',floor_id:'main_floor'},
+           living_room:{area_id:'living_room',name:'Living Room',picture:null,icon:'mdi:sofa',floor_id:'main_floor'},
+           basement:{area_id:'basement',name:'Basement',picture:'/api/image/serve/b/512x512',floor_id:'basement'}},
+    floors:{main_floor:{floor_id:'main_floor',name:'Main Floor',level:0},basement:{floor_id:'basement',name:'Basement',level:-1}},
+    entities:{'binary_sensor.k':{area_id:'kitchen'},'binary_sensor.l':{device_id:'d1'},'binary_sensor.b':{area_id:'basement'}},
+    devices:{d1:{area_id:'living_room'}}};
+  const locale={language:'en'};
+  // Registries keep their identity between state updates, as in Home Assistant.
+  const hassBase=(st=base)=>({states:st,locale,...reg});
+  const rooms=[{entity:'binary_sensor.k'},{entity:'binary_sensor.l'},{entity:'binary_sensor.b'},{entity:'binary_sensor.g'}];
+  const mk=(cfg,h=hassBase())=>{const e=document.createElement('room-presence-card');document.body.appendChild(e);e.setConfig({rooms,...cfg});e.hass=h;return e};
+  const q=(e,s)=>e.shadowRoot.querySelector(s);
+  const qa=(e,s)=>[...e.shadowRoot.querySelectorAll(s)];
+  const out={};
+
+  let e=mk({});
+  const it=qa(e,'.item');
+  const d=(i)=>({cls:it[i].className,name:it[i].querySelector('.name').textContent,sub:it[i].querySelector('.sub').textContent,img:it[i].querySelector('.thumb img')?.getAttribute('src')||null,icon:it[i].querySelector('.thumb ha-icon')?.icon||null,members:[...it[i].querySelectorAll('.m')].map(m=>m.title)});
+  out.kitchen=d(0); out.living=d(1); out.basement=d(2); out.garage=d(3);
+  out.avatar_imgs=[...it[0].querySelectorAll('.m img')].map(i=>i.getAttribute('src'));
+  out.layout_list=getComputedStyle(q(e,'.item')).display;
+  out.layout_grid=getComputedStyle(q(mk({layout:'grid'}),'.item')).position;
+  out.columns=getComputedStyle(q(mk({layout:'grid',columns:3}),'.list')).gridTemplateColumns.split(' ').length;
+  out.members_name=qa(mk({members:{display:'name'}}),'.mnames').map(x=>x.textContent);
+  out.members_icon=qa(mk({members:{display:'icon'}}),'.item')[0].querySelectorAll('.micons ha-icon').length;
+  out.unknown_label=qa(mk({members:{display:'name',unknown_label:'Someone'}}),'.mnames')[1].textContent;
+  out.only_occupied=qa(mk({only_occupied:true}),'.item').map(x=>x.dataset.entity);
+  out.sort_occ=qa(mk({sort:'occupied_first'}),'.item').map(x=>x.dataset.entity);
+  out.sort_name=qa(mk({sort:'name'}),'.name').map(x=>x.textContent);
+  out.floor=[qa(mk({floor:'main_floor'}),'.item').length,qa(mk({floor:'Basement'}),'.item').length,qa(mk({floor:['main_floor','basement']}),'.item').length];
+  out.image_none=qa(mk({image:'none'}),'.thumb img').length;
+  out.room_overrides=(()=>{const x=mk({rooms:[{entity:'binary_sensor.k',name:'Cook',image:'/x.png'},{entity:'binary_sensor.l',icon:'mdi:tv',area:'Basement'}]});const i=qa(x,'.item');return [i[0].querySelector('.name').textContent,i[0].querySelector('img').getAttribute('src'),i[1].querySelector('.name').textContent,i[1].querySelector('.thumb img')?.getAttribute('src')]})();
+  out.since_member=(()=>{const x=mk({since:'member',people:[{name:'bill',entity:'person.bill_mandra',room:'sensor.room_bill',label:'Bill M'}]});return q(x,'.sub').textContent.replace(/\\d+:\\d+\\s?[AP]M/g,'T')})();
+  out.since_off=qa(mk({show_since:false}),'.sub').map(x=>x.textContent);
+  out.empty_text=(()=>{const x=mk({only_occupied:true,rooms:[{entity:'binary_sensor.b'}]});return [q(x,'.empty-text').textContent,q(x,'.empty-text').hidden,x.style.display]})();
+  out.empty_hidden=(()=>{const x=mk({only_occupied:true,empty_text:'',rooms:[{entity:'binary_sensor.b'}]});return x.style.display})();
+  out.no_attr=(()=>{const i=qa(mk({rooms:[{entity:'binary_sensor.n'}]}),'.item')[0];return i.querySelectorAll('.m').length})();
+  out.array_attr=(()=>{const st={...base,'binary_sensor.k':S('on',{family_members:['bill','chris']})};return qa(mk({},hassBase(st)),'.item')[0].querySelectorAll('.m').length})();
+  out.colors=(()=>{const x=mk({colors:{occupied:'red',empty:'#123456'}});const cs=getComputedStyle(x);return [x.shadowRoot.querySelector('style').textContent.includes('--occ: var(--red-color)'),x.shadowRoot.querySelector('style').textContent.includes('--emp: #123456')]})();
+  out.errors=['{}','{"rooms":[]}','{"rooms":[{}]}','{"rooms":[{"entity":"a"}],"layout":"x"}','{"rooms":[{"entity":"a"}],"sort":"x"}','{"rooms":[{"entity":"a"}],"members":{"display":"x"}}'].map(j=>{try{document.createElement('room-presence-card').setConfig(JSON.parse(j));return 'no error'}catch(er){return 'error'}});
+
+  // actions
+  e=mk({}); const ev=[]; e.addEventListener('hass-more-info',x=>ev.push(x.detail.entityId));
+  const r0=q(e,'.item'); r0.click(); r0.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true})); r0.dispatchEvent(new KeyboardEvent('keydown',{key:'a',bubbles:true}));
+  out.more_info=ev;
+  e=mk({tap_action:{action:'navigate',navigation_path:'/lovelace/rooms'},rooms:[{entity:'binary_sensor.k'},{entity:'binary_sensor.b',tap_action:{action:'more-info'}}]});
+  const nav=[],mi=[]; window.addEventListener('location-changed',()=>nav.push(location.pathname)); e.addEventListener('hass-more-info',x=>mi.push(x.detail.entityId));
+  const its=qa(e,'.item'); its[0].click(); its[1].click(); out.per_room=[nav,mi]; history.pushState(null,'','/');
+  e=mk({tap_action:{action:'none'}}); const ev2=[]; e.addEventListener('hass-more-info',x=>ev2.push(1)); q(e,'.item').click(); out.none=[ev2.length,q(e,'.item').classList.contains('none')];
+  const calls=[]; const h2=hassBase(); h2.callService=(...a)=>calls.push(a); e=mk({tap_action:{action:'perform-action',perform_action:'light.turn_off',target:{area_id:'kitchen'}}},h2); q(e,'.item').click(); out.call=calls;
+
+  // updates
+  e=mk({}); let n=0; const orig=e._update.bind(e); e._update=()=>{n++;orig()};
+  const first=q(e,'.item');
+  e.hass=hassBase({...base,'light.other':S('on')}); out.unrelated=n;
+  e.hass=hassBase({...base,'binary_sensor.k':S('on',{family_members:'chris'},iso(1))}); out.related=n;
+  out.in_place=q(e,'.item')===first; out.members_after=[...q(e,'.item').querySelectorAll('.m')].map(m=>m.title);
+  e.hass=hassBase({...base,'binary_sensor.k':S('off',{family_members:'empty'},iso(1))});
+  out.went_empty=[q(e,'.item').className.includes('empty'),q(e,'.item .sub').textContent.startsWith('Empty since')];
+  const h3=hassBase({...base,'binary_sensor.k':S('off',{family_members:'empty'},iso(1))}); h3.areas={...h3.areas,kitchen:{...h3.areas.kitchen,name:'Galley'}}; e.hass=h3; out.area_rename=q(e,'.name').textContent;
+  const g=mk({layout:'grid'}); out.size=[g.getCardSize(),mk({}).getCardSize(),mk({title:'T'}).getCardSize()];
+  out.grid_opts=mk({}).getGridOptions();
+  out.stub=customElements.get('room-presence-card').getStubConfig({states:{'binary_sensor.room_presence_den':{}}});
+  out.registered=window.customCards.some(c=>c.type==='room-presence-card');
+  return out;
+}"""
+
+def check(name, got, want):
+    ok = got == want
+    print(("PASS " if ok else "FAIL ") + name + ("" if ok else f"\n   got  {got!r}\n   want {want!r}"))
+    return ok
+
+async def main():
+    async with async_playwright() as p:
+        b = await p.chromium.launch()
+        page = await b.new_page()
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        await page.route("http://card.test/**", lambda r: r.fulfill(content_type="text/html", body="<html><body></body></html>"))
+        await page.goto("http://card.test/")
+        await page.add_script_tag(content=JS)
+        o = await page.evaluate(EVALUATE)
+        await b.close()
+
+    results = []
+    t = lambda *a: results.append(check(*a))
+    k = o["kitchen"]
+    t("kitchen row", [k["cls"], k["name"], k["img"], k["members"]], ["item occupied", "Kitchen", "/api/image/serve/k/512x512", ["Bill", "Chris"]])
+    t("kitchen since", k["sub"].startswith("since "), True)
+    t("avatar pictures", o["avatar_imgs"], ["/p/bill.png", "/p/chris.png"])
+    l = o["living"]
+    t("living room: device area, icon fallback, guest", [l["name"], l["img"], l["icon"], l["members"]], ["Living Room", None, "mdi:sofa", ["Guest"]])
+    bsm = o["basement"]
+    t("basement empty", [bsm["cls"], bsm["name"], bsm["members"], bsm["sub"].startswith("Empty since ")], ["item empty", "Basement", [], True])
+    g = o["garage"]
+    t("garage: no area, name from entity, person matched by first name", [g["name"], g["icon"], g["members"]], ["Garage", "mdi:door", ["Jessica"]])
+    t("list layout", o["layout_list"], "grid")
+    t("grid layout", o["layout_grid"], "relative")
+    t("grid columns", o["columns"], 3)
+    t("members as names", o["members_name"], ["Bill, Chris", "Guest", "Jessica"])
+    t("members as icons", o["members_icon"], 2)
+    t("unknown label", o["unknown_label"], "Someone")
+    t("only_occupied", o["only_occupied"], ["binary_sensor.k", "binary_sensor.l", "binary_sensor.g"])
+    t("sort occupied_first", o["sort_occ"], ["binary_sensor.k", "binary_sensor.l", "binary_sensor.g", "binary_sensor.b"])
+    t("sort name", o["sort_name"], ["Basement", "Garage", "Kitchen", "Living Room"])
+    t("floor filter (id, name, list)", o["floor"], [2, 1, 3])
+    t("image none", o["image_none"], 0)
+    t("room overrides", o["room_overrides"], ["Cook", "/x.png", "Basement", "/api/image/serve/b/512x512"])
+    t("since per member", o["since_member"], "Bill M T · Chris T")
+    t("since off", o["since_off"], ["", "", "Empty", ""])
+    t("empty text", o["empty_text"], ["No rooms occupied", False, ""])
+    t("empty text blank hides card", o["empty_hidden"], "none")
+    t("no attribute: no members", o["no_attr"], 0)
+    t("list attribute", o["array_attr"], 2)
+    t("custom colors", o["colors"], [True, True])
+    t("config errors", o["errors"], ["error"] * 6)
+    t("more-info on room sensor", o["more_info"], ["binary_sensor.k", "binary_sensor.k"])
+    t("per-room action override", o["per_room"], [["/lovelace/rooms"], ["binary_sensor.b"]])
+    t("action none", o["none"], [0, True])
+    t("perform-action", o["call"], [["light", "turn_off", {}, {"area_id": "kitchen"}]])
+    t("unrelated ignored", o["unrelated"], 0)
+    t("related redraws, in place", [o["related"], o["in_place"], o["members_after"]], [1, True, ["Chris"]])
+    t("goes empty", o["went_empty"], [True, True])
+    t("area rename redraws", o["area_rename"], "Galley")
+    t("card sizes", o["size"], [4, 4, 5])
+    t("grid options", o["grid_opts"], {"columns": 12, "min_columns": 4, "rows": 4, "min_rows": 2})
+    t("stub", o["stub"], {"rooms": [{"entity": "binary_sensor.room_presence_den"}]})
+    t("registered", o["registered"], True)
+    t("no page errors", errors, [])
+    print("ALL PASS" if all(results) else "FAILURES")
+    return 0 if all(results) else 1
+
+sys.exit(asyncio.run(main()))

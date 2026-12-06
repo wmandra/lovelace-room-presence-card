@@ -1,0 +1,157 @@
+# Room Presence Card
+
+A Home Assistant dashboard card that shows who is in each room. Each room is a
+row (list) or an image tile (grid). The room's name and picture come from its
+Home Assistant area, and the people in it can be shown as avatars, names or
+icons.
+
+> **Status:** early release. Options may change between versions.
+
+## Features
+
+- List and grid layouts.
+- Room name, picture and icon taken from the room sensor's area (or its
+  device's area); each can be overridden per room.
+- Occupied rooms are highlighted, empty rooms are dimmed, or hidden with
+  `only_occupied`.
+- "since 4:02 PM" for the room, or for each person.
+- People shown as avatars, names or icons; names are matched to person entities
+  automatically.
+- Filter by floor, sort by name or occupied first.
+- Colors accept CSS values or bare theme names (`red`, `primary`, `green`).
+- Card-level and per-room tap, hold and double-tap actions.
+- Visual editor support in the dashboard card editor.
+
+## Installation
+
+### HACS (custom repository)
+
+1. In HACS, add `https://github.com/wmandra/lovelace-room-presence-card` as a
+   custom repository with the dashboard (frontend) category.
+2. Install **Room Presence Card** and reload the browser.
+
+### Manual
+
+1. Copy `lovelace-room-presence-card.js` into your `config/www/` folder.
+2. Add it as a dashboard resource of type *JavaScript module*:
+   `/local/lovelace-room-presence-card.js`.
+
+## Configuration
+
+Minimal:
+
+```yaml
+type: custom:room-presence-card
+rooms:
+  - entity: binary_sensor.room_presence_kitchen
+  - entity: binary_sensor.room_presence_living_room
+```
+
+Grid of occupied rooms, people shown as avatars, with per-person times:
+
+```yaml
+type: custom:room-presence-card
+title: Rooms
+layout: grid
+only_occupied: true
+since: member
+rooms:
+  - entity: binary_sensor.room_presence_kitchen
+  - entity: binary_sensor.room_presence_living_room
+people:
+  - name: alex
+    entity: person.alex
+    room: sensor.room_presence_alex
+tap_action:
+  action: navigate
+  navigation_path: rooms
+```
+
+### The room sensors
+
+Each room is a `binary_sensor` that is `on` when the room is occupied. The
+people in it come from an attribute (default `family_members`) holding names
+such as `alex, sam`, a list of names, `empty`, or `unknown`. `unknown` means the
+room is occupied by someone who could not be identified and is shown as a guest.
+A room sensor without that attribute simply shows no people.
+
+### Options
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `title` | none | Heading shown above the card. |
+| `rooms` | required | List of rooms (see below). |
+| `layout` | `list` | `list` or `grid`. |
+| `columns` | auto | Grid only: a fixed number of columns. Default fits as many as the width allows. |
+| `only_occupied` | `false` | Show only occupied rooms. |
+| `floor` | none | Only rooms whose area is on these floors. A floor id, a floor name, or a list. |
+| `sort` | `config` | `config` (as listed), `occupied_first`, or `name`. |
+| `image` | `area` | `area` uses the area picture, `none` never shows pictures. |
+| `members.display` | `avatar` | `avatar`, `name`, or `icon`. |
+| `members.attribute` | `family_members` | Attribute of the room sensor listing who is there. |
+| `members.unknown_label` | `Guest` | Name used when the room is occupied by someone unidentified. |
+| `people` | none | Map a member name to a person entity (see below). |
+| `show_since` | `true` | Show when the room became occupied or empty. |
+| `since` | `room` | `room`, `member` (each person's own time, needs `people[].room`), or `none`. |
+| `empty_text` | `No rooms occupied` | Shown when no rooms are visible. Set to `""` to hide the card instead. |
+| `tap_action` | `more-info` | Standard action; opens the room sensor. |
+| `hold_action` | `none` | Standard action. |
+| `double_tap_action` | `none` | Standard action. |
+| `colors` | see below | Colors. |
+
+Each entry in `rooms`:
+
+| Option | Description |
+| --- | --- |
+| `entity` | Required. The room's occupancy `binary_sensor`. |
+| `name` | Replaces the area's name. |
+| `image` | Image URL, replaces the area picture. |
+| `icon` | Icon used when there is no picture. |
+| `area` | Area id or name, when the sensor itself has no area. |
+| `tap_action`, `hold_action`, `double_tap_action` | Replace the card-level action for this room. |
+
+Each entry in `people` (optional):
+
+| Option | Description |
+| --- | --- |
+| `name` | Required. The name as it appears in the room attribute. |
+| `entity` | The person entity, for the avatar. |
+| `room` | A sensor whose last change is when this person entered their current room (used by `since: member`). |
+| `label` | Display name. Default: the member name, capitalized. |
+| `icon` | Icon used when there is no avatar picture. |
+
+A member name that is not listed is matched to a person entity whose id equals
+the name or starts with it (`alex` matches `person.alex_smith`), or whose
+friendly name's first word is the name.
+
+Supported actions: `more-info`, `navigate`, `url`, `toggle`, `perform-action`
+and `none`.
+
+### Colors
+
+| Option | Default |
+| --- | --- |
+| `colors.occupied` | `var(--state-active-color, var(--success-color))` (outline around occupied rooms) |
+| `colors.empty` | `var(--disabled-text-color)` |
+| `colors.name` | `var(--primary-text-color)` |
+| `colors.secondary` | `var(--secondary-text-color)` |
+
+Values are CSS colors, `var(--theme-variable)`, or bare theme names such as
+`red`, which means `var(--red-color)`. Text over a picture in the grid layout
+stays white so it remains readable.
+
+## Development
+
+```
+pip install playwright
+playwright install chromium
+python tests/test_card.py
+```
+
+## License
+
+[MIT](LICENSE)
+
+---
+
+Developed with the assistance of Claude.ai.
