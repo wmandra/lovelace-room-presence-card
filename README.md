@@ -10,6 +10,7 @@ icons.
 ## Features
 
 - List and grid layouts.
+- Zero configuration with the UniFi Room Presence integration: every room is found automatically.
 - Room name, picture and icon taken from the room sensor's area (or its
   device's area); each can be overridden per room.
 - Occupied rooms are highlighted, empty rooms are dimmed, or hidden with
@@ -38,7 +39,16 @@ icons.
 
 ## Configuration
 
-Minimal:
+With the [UniFi Room Presence](https://github.com/wmandra/unifi_room_presence)
+integration, nothing else is needed. The card finds the integration's *People*
+sensors (one per room), and takes each room's name and picture from its area and
+who is in it from the sensor:
+
+```yaml
+type: custom:room-presence-card
+```
+
+Without the integration, or to choose and order the rooms yourself, list them:
 
 ```yaml
 type: custom:room-presence-card
@@ -69,7 +79,15 @@ tap_action:
 
 ### The room sensors
 
-Each room is a `binary_sensor` that is `on` when the room is occupied. The
+With the integration, each room is its *People* sensor: the state is how many
+people are there and the attribute `people` lists their person entities. The room
+is occupied when it has people, or when its `occupancy_sensor` attribute (the
+room's occupancy sensor from the integration's configuration, if it has one) is
+`on`; occupied with nobody placed is shown as a guest. "Since" follows the
+occupancy sensor when there is one. A *People* sensor can also be listed under
+`rooms` to choose, order or rename rooms.
+
+Otherwise each room is a `binary_sensor` that is `on` when the room is occupied. The
 people in it come from an attribute (default `family_members`) holding names
 such as `alex, sam`, a list of names, `empty`, or `unknown`. `unknown` means the
 room is occupied by someone who could not be identified and is shown as a guest.
@@ -80,7 +98,7 @@ A room sensor without that attribute simply shows no people.
 | Option | Default | Description |
 | --- | --- | --- |
 | `title` | none | Heading shown above the card. |
-| `rooms` | required | List of rooms (see below). |
+| `rooms` | every room of the integration | List of rooms (see below). Leave it out to show the integration's *People* sensors. |
 | `layout` | `list` | `list` or `grid`. |
 | `columns` | auto | Grid only: a fixed number of columns. Default fits as many as the width allows. |
 | `only_occupied` | `false` | Show only occupied rooms. |
@@ -88,7 +106,7 @@ A room sensor without that attribute simply shows no people.
 | `sort` | `config` | `config` (as listed), `occupied_first`, or `name`. |
 | `image` | `area` | `area` uses the area picture, `none` never shows pictures. |
 | `members.display` | `avatar` | `avatar`, `name`, `icon`, or `avatar_name` (picture with the name beside it). |
-| `members.attribute` | `family_members` | Attribute of the room sensor listing who is there. |
+| `members.attribute` | `family_members` | Attribute of the room sensor listing who is there. A *People* sensor's `people` attribute is used when this one is absent. |
 | `members.unknown_label` | `Guest` | Name used when the room is occupied by someone unidentified. |
 | `people` | none | Map a member name to a person entity (see below). |
 | `show_since` | `true` | Show when the room became occupied or empty. |
@@ -105,7 +123,7 @@ Each entry in `rooms`:
 
 | Option | Description |
 | --- | --- |
-| `entity` | Required. The room's occupancy `binary_sensor`. |
+| `entity` | Required. The room's *People* sensor, or an occupancy `binary_sensor`. |
 | `name` | Replaces the area's name. |
 | `image` | Image URL, replaces the area picture. |
 | `icon` | Icon used when there is no picture. |
@@ -122,7 +140,8 @@ Each entry in `people` (optional):
 | `label` | Display name. Default: the member name, capitalized. |
 | `icon` | Icon used when there is no avatar picture. |
 
-A member name that is not listed is matched to a person entity whose id equals
+A member given as a person entity id (as a *People* sensor lists them) is used as
+is. A member name that is not listed is matched to a person entity whose id equals
 the name or starts with it (`alex` matches `person.alex_smith`), or whose
 friendly name's first word is the name.
 

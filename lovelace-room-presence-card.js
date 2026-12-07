@@ -4,8 +4,14 @@
 //
 //   type: custom:room-presence-card
 //   title: Rooms                         # optional heading
-//   rooms:
-//     - entity: binary_sensor.room_presence_kitchen   # required: on = occupied
+//
+// With no `rooms`, the card lists every room of the UniFi Room Presence
+// integration: its People sensors (one per room) give the room, its area (name and
+// picture) and who is in it. Nothing else needs configuring. To choose or
+// order the rooms yourself, list them:
+//
+//   rooms:                               # optional; default: every room the integration has
+//     - entity: sensor.room_presence_kitchen_people   # a People sensor, or a binary_sensor (on = occupied)
 //       name: Kitchen                    # optional; default: the area's name
 //       image: /local/kitchen.jpg        # optional; default: the area's picture
 //       icon: mdi:stove                  # optional; used when there is no picture
@@ -19,7 +25,7 @@
 //   image: area                          # area | none
 //   members:                             # who is in the room
 //     display: avatar                    # avatar | name | icon | avatar_name
-//     attribute: family_members          # "bill, chris" | "empty" | "unknown", or a list
+//     attribute: family_members          # "bill, chris" | "empty" | "unknown", or a list; a People sensor's `people` is used automatically
 //     unknown_label: Guest               # shown when the room is on but nobody is placed
 //   people:                              # optional: map a member name to a person entity
 //     - name: bill
@@ -37,12 +43,13 @@
 //     name: ...
 //     secondary: ...
 //
-// A member name is matched to a person entity automatically (entity id or first
-// name equal to the member name); use `people` to be explicit.
+// A member given as a person entity id (as a People sensor lists them) is used as is.
+// Any other member name is matched to a person entity automatically (entity id or
+// first name equal to the member name); use `people` to be explicit.
 
 const DEFAULTS = {
   title: undefined,
-  rooms: [],
+  rooms: null,
   layout: "list",
   columns: null,
   only_occupied: false,
@@ -79,14 +86,17 @@ class RoomPresenceCard extends HTMLElement {
   }
 
   setConfig(config) {
-    if (!config || !Array.isArray(config.rooms) || config.rooms.length === 0) {
-      throw new Error("room-presence-card: 'rooms' must list at least one room.");
-    }
-    config.rooms.forEach((r, i) => {
-      if (!r || typeof r.entity !== "string" || !r.entity) {
-        throw new Error(`room-presence-card: rooms[${i}] needs an 'entity'.`);
+    if (!config) throw new Error("room-presence-card: missing configuration.");
+    if (config.rooms !== undefined && config.rooms !== null) {
+      if (!Array.isArray(config.rooms) || config.rooms.length === 0) {
+        throw new Error("room-presence-card: 'rooms' must list at least one room, or be left out to list every room.");
       }
-    });
+      config.rooms.forEach((r, i) => {
+        if (!r || typeof r.entity !== "string" || !r.entity) {
+          throw new Error(`room-presence-card: rooms[${i}] needs an 'entity'.`);
+        }
+      });
+    }
     const check = (value, allowed, name) => {
       if (value !== undefined && value !== null && !allowed.includes(value)) {
         throw new Error(`room-presence-card: '${name}' must be one of ${allowed.join(", ")}.`);
@@ -111,7 +121,7 @@ class RoomPresenceCard extends HTMLElement {
       name: (config.colors || {}).name || DEFAULT_COLORS.name,
       secondary: (config.colors || {}).secondary || DEFAULT_COLORS.secondary,
     };
-    this._config = { ...DEFAULTS, ...config, members, colors };
+    this._config = { ...DEFAULTS, ...config, rooms: config.rooms || null, members, colors };
     this._rows = new Map();
     this._snapshot = [];
     this._build();
@@ -129,7 +139,11 @@ class RoomPresenceCard extends HTMLElement {
   _collect() {
     const h = this._hass;
     const out = [h.areas, h.entities, h.devices, h.floors, h.locale];
-    this._config.rooms.forEach((r) => out.push(h.states[r.entity]));
+    this._rooms().forEach((r) => {
+      out.push(h.states[r.entity]);
+      const occ = h.states[r.entity]?.attributes?.occupancy_sensor;
+      if (occ) out.push(h.states[occ]);
+    });
     this._config.people.forEach((p) => {
       out.push(h.states[p.entity]);
       if (p.room) out.push(h.states[p.room]);
@@ -142,7 +156,7 @@ class RoomPresenceCard extends HTMLElement {
   }
 
   getCardSize() {
-    const n = this._visible || this._config?.rooms.length || 1;
+    const n = this._visible || this._config?.rooms?.length || 1;
     const rows = this._config?.layout === "grid" ? Math.ceil(n / 2) * 2 : n;
     return rows + (this._config?.title ? 1 : 0);
   }
@@ -262,6 +276,16 @@ class RoomPresenceCard extends HTMLElement {
   }
 
   // ---- data lookups ----
+  // The rooms to show: the configured list, or every People sensor of the integration.
+  _rooms() {
+    if (this._config.rooms) return this._config.rooms;
+    const reg = this._hass?.entities || {};
+    return Object.keys(reg)
+      .filter((id) => reg[id].platform === "unifi_room_presence" && reg[id].translation_key === "people")
+      .sort()
+      .map((entity) => ({ entity }));
+  }
+
   _area(room) {
     const h = this._hass;
     let areaId = null;
@@ -280,12 +304,24 @@ class RoomPresenceCard extends HTMLElement {
   _roomName(room, area, state) {
     if (room.name) return room.name;
     if (area?.name) return area.name;
+    const deviceName = this._hass.devices?.[this._hass.entities?.[room.entity]?.device_id]?.name;
+    if (deviceName) return deviceName;
     const fn = state?.attributes?.friendly_name;
-    return fn ? fn.replace(/^room presence\s+/i, "") : room.entity;
+    return fn ? fn.replace(/^room presence\s+/i, "").replace(/\s+people$/i, "") : room.entity;
   }
 
   _findPerson(key) {
     const k = key.toLowerCase();
+    if (k.startsWith("person.")) {
+      const st = this._hass.states[k];
+      return {
+        key: k,
+        label: st?.attributes?.friendly_name || k.slice(7).replace(/_/g, " ").replace(/\b\w/g, (m) => m.toUpperCase()),
+        picture: st?.attributes?.entity_picture || "",
+        icon: st?.attributes?.icon || "mdi:account",
+        roomSensor: this._config.people.find((p) => p.entity === k)?.room,
+      };
+    }
     const mapped = this._config.people.find((p) => (p.name || "").toLowerCase() === k);
     const states = this._hass.states;
     let entityId = mapped?.entity;
@@ -310,7 +346,9 @@ class RoomPresenceCard extends HTMLElement {
   }
 
   _parseMembers(state) {
-    const raw = state?.attributes?.[this._config.members.attribute];
+    const attrs = state?.attributes || {};
+    // A People sensor lists its people itself; otherwise use the configured attribute.
+    const raw = Array.isArray(attrs.people) && attrs[this._config.members.attribute] === undefined ? attrs.people : attrs[this._config.members.attribute];
     let list = [];
     let guest = false;
     if (Array.isArray(raw)) {
@@ -338,8 +376,14 @@ class RoomPresenceCard extends HTMLElement {
     const c = this._config;
     const state = this._hass.states[room.entity];
     const { area, floor } = this._area(room);
-    const occupied = state?.state === "on";
-    const { list, guest } = occupied ? this._parseMembers(state) : { list: [], guest: false };
+    // A People sensor counts the people; its occupancy sensor (if the room has one) says
+    // the room is occupied even when nobody has been placed in it.
+    const isPeople = Array.isArray(state?.attributes?.people);
+    const occId = isPeople ? state.attributes.occupancy_sensor : null;
+    const occState = occId ? this._hass.states[occId] : undefined;
+    const parsed = this._parseMembers(state);
+    const occupied = isPeople ? occState?.state === "on" || parsed.list.length > 0 : state?.state === "on";
+    const { list, guest } = occupied ? (isPeople ? { list: parsed.list, guest: parsed.list.length === 0 } : parsed) : { list: [], guest: false };
     const members = list.map((k) => this._findPerson(k));
     const showGuest = occupied && members.length === 0 && guest;
 
@@ -348,8 +392,9 @@ class RoomPresenceCard extends HTMLElement {
     else if (c.image !== "none" && area?.picture) image = area.picture;
 
     let sub = "";
-    if (c.show_since && c.since !== "none" && state?.last_changed) {
-      const roomSince = this._formatSince(state.last_changed);
+    const sinceState = occState || state;
+    if (c.show_since && c.since !== "none" && sinceState?.last_changed) {
+      const roomSince = this._formatSince(sinceState.last_changed);
       if (!occupied) {
         sub = roomSince ? `Empty since ${roomSince}` : "Empty";
       } else if (c.since === "member" && members.length) {
@@ -361,7 +406,7 @@ class RoomPresenceCard extends HTMLElement {
       } else if (roomSince) {
         sub = `since ${roomSince}`;
       }
-    } else if (!occupied && state) {
+    } else if (!occupied && sinceState) {
       sub = "Empty";
     }
 
@@ -390,7 +435,7 @@ class RoomPresenceCard extends HTMLElement {
   _update() {
     const c = this._config;
     const list = this.shadowRoot.querySelector(".list");
-    let items = c.rooms.map((r) => this._describe(r)).filter((i) => this._floorMatches(i));
+    let items = this._rooms().map((r) => this._describe(r)).filter((i) => this._floorMatches(i));
     if (c.only_occupied) items = items.filter((i) => i.occupied);
     if (c.sort === "name") items.sort((a, b) => a.name.localeCompare(b.name, this._hass.locale?.language));
     else if (c.sort === "occupied_first") {
@@ -532,7 +577,7 @@ class RoomPresenceCard extends HTMLElement {
   // ---- actions ----
   _actionFor(entityId, kind) {
     const map = { tap: "tap_action", hold: "hold_action", double: "double_tap_action" };
-    const room = this._config.rooms.find((r) => r.entity === entityId);
+    const room = (this._config.rooms || []).find((r) => r.entity === entityId);
     const cfg = (room && room[map[kind]]) || this._config[map[kind]];
     return cfg && cfg.action ? cfg : { action: "none" };
   }
@@ -615,13 +660,12 @@ class RoomPresenceCard extends HTMLElement {
         { name: "title", selector: { text: {} } },
         {
           name: "rooms",
-          required: true,
           selector: {
             object: {
               multiple: true,
               label_field: "entity",
               fields: {
-                entity: { required: true, label: "Room sensor", selector: { entity: { domain: "binary_sensor" } } },
+                entity: { required: true, label: "Room sensor", selector: { entity: { domain: ["sensor", "binary_sensor"] } } },
                 name: { label: "Name", selector: { text: {} } },
                 image: { label: "Image URL", selector: { text: {} } },
                 icon: { label: "Icon", selector: { icon: {} } },
@@ -708,6 +752,8 @@ class RoomPresenceCard extends HTMLElement {
   }
 
   static getStubConfig(hass) {
+    const reg = hass?.entities || {};
+    if (Object.values(reg).some((e) => e.platform === "unifi_room_presence" && e.translation_key === "people")) return {};
     const room = hass ? Object.keys(hass.states).find((id) => id.startsWith("binary_sensor.room_presence_")) : undefined;
     return { rooms: [{ entity: room || "binary_sensor.room_presence_kitchen" }] };
   }

@@ -65,7 +65,7 @@ EVALUATE = """async()=>{
   out.no_attr=(()=>{const i=qa(mk({rooms:[{entity:'binary_sensor.n'}]}),'.item')[0];return i.querySelectorAll('.m').length})();
   out.array_attr=(()=>{const st={...base,'binary_sensor.k':S('on',{family_members:['bill','chris']})};return qa(mk({},hassBase(st)),'.item')[0].querySelectorAll('.m').length})();
   out.colors=(()=>{const x=mk({colors:{occupied:'red',empty:'#123456'}});const cs=getComputedStyle(x);return [x.shadowRoot.querySelector('style').textContent.includes('--occ: var(--red-color)'),x.shadowRoot.querySelector('style').textContent.includes('--emp: #123456')]})();
-  out.errors=['{}','{"rooms":[]}','{"rooms":[{}]}','{"rooms":[{"entity":"a"}],"layout":"x"}','{"rooms":[{"entity":"a"}],"sort":"x"}','{"rooms":[{"entity":"a"}],"members":{"display":"x"}}'].map(j=>{try{document.createElement('room-presence-card').setConfig(JSON.parse(j));return 'no error'}catch(er){return 'error'}});
+  out.errors=['{"rooms":[]}','{"rooms":[{}]}','{"rooms":[{"entity":"a"}],"layout":"x"}','{"rooms":[{"entity":"a"}],"sort":"x"}','{"rooms":[{"entity":"a"}],"members":{"display":"x"}}'].map(j=>{try{document.createElement('room-presence-card').setConfig(JSON.parse(j));return 'no error'}catch(er){return 'error'}});
 
   // avatar + name
   e=mk({members:{display:'avatar_name'}});
@@ -106,6 +106,32 @@ EVALUATE = """async()=>{
   const g=mk({layout:'grid'}); out.size=[g.getCardSize(),mk({}).getCardSize(),mk({title:'T'}).getCardSize()];
   out.grid_opts=mk({}).getGridOptions();
   out.stub=customElements.get('room-presence-card').getStubConfig({states:{'binary_sensor.room_presence_den':{}}});
+  // auto-discovery: People sensors of the integration, no rooms configured
+  const ast={...base,
+    'sensor.room_presence_kitchen_people':S('2',{people:['person.bill_mandra','person.chris'],occupancy_sensor:'binary_sensor.k'},iso(20)),
+    'sensor.room_presence_den_people':S('0',{people:[],occupancy_sensor:null},iso(90)),
+    'sensor.room_presence_hall_people':S('0',{people:[],occupancy_sensor:'binary_sensor.l'},iso(9)),
+    'sensor.room_presence_gym_people':S('1',{people:['person.jess'],occupancy_sensor:null},iso(3)),
+    'sensor.unrelated':S('3',{people:['person.chris']})};
+  const areg={...reg,entities:{...reg.entities,
+    'sensor.room_presence_kitchen_people':{platform:'unifi_room_presence',translation_key:'people',device_id:'dk'},
+    'sensor.room_presence_den_people':{platform:'unifi_room_presence',translation_key:'people',device_id:'dd'},
+    'sensor.room_presence_hall_people':{platform:'unifi_room_presence',translation_key:'people',device_id:'dh'},
+    'sensor.room_presence_gym_people':{platform:'unifi_room_presence',translation_key:'people',device_id:'dg'},
+    'sensor.unrelated':{platform:'template',translation_key:'people'}},
+    devices:{d1:{area_id:'living_room'},dk:{area_id:'kitchen',name:'Kitchen'},dd:{area_id:'basement',name:'Den'},dh:{area_id:'living_room',name:'Hall'},dg:{name:'Gym'}}};
+  const ah=()=>({states:ast,locale,...areg});
+  e=mk({rooms:null},ah());
+  out.auto_rooms=qa(e,'.item').map(i=>[i.dataset.entity,i.querySelector('.name').textContent,i.className.includes('occupied'),[...i.querySelectorAll('.m')].map(m=>m.title),i.querySelector('.sub').textContent.replace(/\\d+:\\d+\\s?[AP]M/g,'T')]);
+  out.auto_pictures=[...qa(e,'.item')[3].querySelectorAll('.m img')].map(i=>i.getAttribute('src'));
+  e=mk({rooms:null,only_occupied:true},ah()); out.auto_only=qa(e,'.item').map(i=>i.dataset.entity);
+  e=mk({rooms:[{entity:'sensor.room_presence_kitchen_people',name:'Galley'}]},ah());
+  out.explicit_people=[q(e,'.name').textContent,[...qa(e,'.m')].map(m=>m.title)];
+  e=mk({rooms:null},ah()); const evp=[]; e.addEventListener('hass-more-info',x=>evp.push(x.detail.entityId)); q(e,'.item').click(); out.auto_tap=evp;
+  e=mk({rooms:null},ah()); const ah2=ah(); ah2.states={...ast,'sensor.room_presence_den_people':S('1',{people:['person.chris'],occupancy_sensor:null},iso(1))}; e.hass=ah2;
+  out.auto_update=[...qa(e,'.item')[0].querySelectorAll('.m')].map(m=>m.title);
+  out.auto_none=(()=>{const x=mk({rooms:null},hassBase()); return [qa(x,'.item').length,q(x,'.empty-text').hidden]})();
+  out.auto_stub=customElements.get('room-presence-card').getStubConfig({states:{},entities:areg.entities});
   out.registered=window.customCards.some(c=>c.type==='room-presence-card');
   return out;
 }"""
@@ -179,7 +205,7 @@ async def main():
     t("no attribute: no members", o["no_attr"], 0)
     t("list attribute", o["array_attr"], 2)
     t("custom colors", o["colors"], [True, True])
-    t("config errors", o["errors"], ["error"] * 6)
+    t("config errors", o["errors"], ["error"] * 5)
     t("avatar and name chips", o["chips"], [["Bill", "/p/bill.png"], ["Chris", "/p/chris.png"]])
     t("chips guest label", o["chips_guest"], "Guest")
     t("chips class", o["chips_class"], True)
@@ -206,6 +232,20 @@ async def main():
     t("card sizes", o["size"], [4, 4, 5])
     t("grid options", o["grid_opts"], {"columns": 12, "min_columns": 4, "rows": 4, "min_rows": 2})
     t("stub", o["stub"], {"rooms": [{"entity": "binary_sensor.room_presence_den"}]})
+    t("auto: every People sensor is a room, in order", [r[0] for r in o["auto_rooms"]], ["sensor.room_presence_den_people", "sensor.room_presence_gym_people", "sensor.room_presence_hall_people", "sensor.room_presence_kitchen_people"])
+    ar = {r[0]: r for r in o["auto_rooms"]}
+    t("auto: name from the room's area, device name without an area", [ar["sensor.room_presence_kitchen_people"][1], ar["sensor.room_presence_den_people"][1], ar["sensor.room_presence_hall_people"][1], ar["sensor.room_presence_gym_people"][1]], ["Kitchen", "Basement", "Living Room", "Gym"])
+    t("auto: members are the person entities", [ar["sensor.room_presence_kitchen_people"][3], ar["sensor.room_presence_gym_people"][3]], [["Bill Mandra", "Chris Mandra"], ["Jessica Mandra"]])
+    t("auto: occupancy sensor on and nobody placed is a guest", [ar["sensor.room_presence_hall_people"][2], ar["sensor.room_presence_hall_people"][3]], [True, ["Guest"]])
+    t("auto: empty room", [ar["sensor.room_presence_den_people"][2], ar["sensor.room_presence_den_people"][3], ar["sensor.room_presence_den_people"][4]], [False, [], "Empty since T"])
+    t("auto: since uses the occupancy sensor when there is one", ar["sensor.room_presence_hall_people"][4].startswith("since "), True)
+    t("auto: person pictures", o["auto_pictures"], ["/p/bill.png", "/p/chris.png"])
+    t("auto: only_occupied", o["auto_only"], ["sensor.room_presence_gym_people", "sensor.room_presence_hall_people", "sensor.room_presence_kitchen_people"])
+    t("a People sensor can be listed as a room", o["explicit_people"], ["Galley", ["Bill Mandra", "Chris Mandra"]])
+    t("auto: tap opens the People sensor", o["auto_tap"], ["sensor.room_presence_den_people"])
+    t("auto: redraws on changes", o["auto_update"], ["Chris Mandra"])
+    t("auto: no integration, nothing to show", o["auto_none"], [0, False])
+    t("auto: stub config is empty when the integration is there", o["auto_stub"], {})
     t("registered", o["registered"], True)
     t("no page errors", errors, [])
     print("ALL PASS" if all(results) else "FAILURES")
