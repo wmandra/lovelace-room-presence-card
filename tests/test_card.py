@@ -134,7 +134,8 @@ EVALUATE = """async()=>{
   const gh=()=>({states:gst,locale,...areg});
   e=mk({rooms:null},gh()); out.guests_on=qa(e,'.item').slice(0,2).map(i=>[i.className.includes('occupied'),[...i.querySelectorAll('.m')].map(m=>m.title)]);
   e=mk({rooms:null,members:{display:'icon'}},gh()); out.guests_icon=qa(e,'.item').slice(0,2).map(i=>[...i.querySelectorAll('.micons ha-icon')].map(m=>[m.title,m.getAttribute('icon')]));
-  e=mk({rooms:null,members:{display:'name'}},gh()); out.guests_name=qa(e,'.item').slice(0,2).map(i=>i.querySelector('.mnames').textContent);
+  e=mk({rooms:null,members:{display:'name',unknown_label:'Unknown'}},gh()); out.guests_name=qa(e,'.item').slice(0,2).map(i=>i.querySelector('.mnames').textContent);
+  e=mk({rooms:null,members:{display:'name',guest_label:'Visitor'}},gh()); out.guest_label=q(e,'.mnames').textContent;
   e=mk({rooms:null,display_guests:false},gh()); out.guests_off=qa(e,'.item').slice(0,2).map(i=>[i.className.includes('occupied'),[...i.querySelectorAll('.m')].map(m=>m.title)]);
   out.auto_none=(()=>{const x=mk({rooms:null},hassBase()); return [qa(x,'.item').length,q(x,'.empty-text').hidden]})();
   out.auto_stub=customElements.get('room-presence-card').getStubConfig({states:{},entities:areg.entities});
@@ -248,6 +249,7 @@ async def main():
     t("guest devices: Guest next to the people, and an occupied room with only a guest", o["guests_on"], [[True, ["Guest"]], [True, ["Jessica Mandra", "Guest"]]])
     t("icon display: one icon per guest device, from its entity", o["guests_icon"], [[["iPhone", "mdi:apple"], ["TV", "mdi:cellphone"]], [["Jessica Mandra", "mdi:account"], ["iPhone", "mdi:apple"]]])
     t("name display: one Guest", o["guests_name"], ["Guest", "Jessica Mandra, Guest"])
+    t("guest_label is separate from unknown_label", o["guest_label"], "Visitor")
     t("display_guests false ignores them", o["guests_off"], [[False, []], [True, ["Jessica Mandra"]]])
     t("auto: person pictures", o["auto_pictures"], ["/p/bill.png", "/p/chris.png"])
     t("auto: only_occupied", o["auto_only"], ["sensor.room_presence_gym_people", "sensor.room_presence_hall_people", "sensor.room_presence_kitchen_people"])

@@ -27,6 +27,7 @@
 //     display: avatar                    # avatar | name | icon | avatar_name
 //     attribute: family_members          # "bill, chris" | "empty" | "unknown", or a list; a People sensor's `people` is used automatically
 //     unknown_label: Guest               # shown when the room is on but nobody is placed
+//     guest_label: Guest                 # shown for guest devices placed in the room
 //   people:                              # optional: map a member name to a person entity
 //     - name: bill
 //       entity: person.bill_mandra
@@ -115,6 +116,7 @@ class RoomPresenceCard extends HTMLElement {
       display: "avatar",
       attribute: "family_members",
       unknown_label: "Guest",
+      guest_label: "Guest",
       ...(config.members || {}),
     };
     const colors = {
@@ -524,11 +526,11 @@ class RoomPresenceCard extends HTMLElement {
   _fillMembers(box, item) {
     const mode = this._config.members.display;
     const people = item.members.map((m) => ({ label: m.label, picture: m.picture, icon: m.icon }));
-    const guestLabel = this._config.members.unknown_label;
+    const guestLabel = this._config.members.guest_label;
     const devices = item.guestDevices || [];
     if (item.guest) people.push({ label: guestLabel, picture: "", icon: "mdi:account-question" });
     else if (devices.length) {
-      // One "Guest" in a name or avatar display, like the Occupied sensor's `names`;
+      // One guest_label in a name or avatar display, like the Occupied sensor's `names`;
       // the icon display shows one icon per guest device, taken from its entity.
       if (mode === "icon") devices.forEach((d) => people.push({ label: d.label, picture: "", icon: d.icon }));
       else people.push({ label: guestLabel, picture: "", icon: "mdi:account-question" });
@@ -734,6 +736,7 @@ class RoomPresenceCard extends HTMLElement {
             ]),
             { name: "attribute", selector: { text: {} } },
             { name: "unknown_label", selector: { text: {} } },
+            { name: "guest_label", selector: { text: {} } },
           ],
         },
         {

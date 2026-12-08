@@ -114,8 +114,9 @@ A room sensor without that attribute simply shows no people.
 | `members.display` | `avatar` | `avatar`, `name`, `icon`, or `avatar_name` (picture with the name beside it). |
 | `members.attribute` | `family_members` | Attribute of the room sensor listing who is there. A *People* sensor's `people` attribute is used when this one is absent. |
 | `members.unknown_label` | `Guest` | Name used when the room is occupied by someone unidentified. |
+| `members.guest_label` | `Guest` | Name used for guest devices placed in the room (see `display_guests`). |
 | `people` | none | Map a member name to a person entity (see below). |
-| `display_guests` | `true` | Show the guest devices placed in a room (the *People* sensor's `guests` attribute, a list of tracker entity ids) next to any people. Set `false` to ignore them. With `members.display` `name` or `avatar` they appear once, as `Guest` (the `unknown_label`); with `icon` each guest device gets its own icon, taken from its entity. |
+| `display_guests` | `true` | Show the guest devices placed in a room (the *People* sensor's `guests` attribute, a list of tracker entity ids) next to any people. Set `false` to ignore them. With `members.display` `name` or `avatar` they appear once, as `Guest` (the `guest_label`); with `icon` each guest device gets its own icon, taken from its entity. |
 | `show_since` | `true` | Show when the room became occupied or empty. |
 | `since` | `room` | `room`, `member` (each person's own time, needs `people[].room`), or `none`. |
 | `scroll` | `auto` | What a fixed card height does to a long list. `auto` scrolls the list inside the card on tablets and desktops and shows every room on phones; `always` and `never` do it at every width. |
