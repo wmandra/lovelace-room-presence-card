@@ -528,7 +528,7 @@ class RoomPresenceCard extends HTMLElement {
     const people = item.members.map((m) => ({ label: m.label, picture: m.picture, icon: m.icon }));
     const guestLabel = this._config.members.guest_label;
     const devices = item.guestDevices || [];
-    if (item.guest) people.push({ label: guestLabel, picture: "", icon: "mdi:account-question" });
+    if (item.guest) people.push({ label: this._config.members.unknown_label, picture: "", icon: "mdi:account-question" });
     else if (devices.length) {
       // One guest_label in a name or avatar display, like the Occupied sensor's `names`;
       // the icon display shows one icon per guest device, taken from its entity.
