@@ -27,7 +27,8 @@
 //     display: avatar                    # avatar | name | icon | avatar_name
 //     attribute: family_members          # "bill, chris" | "empty" | "unknown", or a list; a People sensor's `people` is used automatically
 //     unknown_label: Guest               # shown when the room is on but nobody is placed
-//     guest_label: Guest                 # shown for guest devices placed in the room
+//     guest_label: Guest                 # shown for one guest device placed in the room
+//     guest_label_plural: Guests         # shown for more than one (default: guest_label + "s")
 //   people:                              # optional: map a member name to a person entity
 //     - name: bill
 //       entity: person.bill_mandra
@@ -119,6 +120,9 @@ class RoomPresenceCard extends HTMLElement {
       guest_label: "Guest",
       ...(config.members || {}),
     };
+    if (!(config.members || {}).guest_label_plural) {
+      members.guest_label_plural = (config.members || {}).guest_label ? `${members.guest_label}s` : "Guests";
+    }
     const colors = {
       occupied: (config.colors || {}).occupied || DEFAULT_COLORS.occupied,
       empty: (config.colors || {}).empty || DEFAULT_COLORS.empty,
@@ -533,7 +537,7 @@ class RoomPresenceCard extends HTMLElement {
       // One guest_label in a name or avatar display, like the Occupied sensor's `names`;
       // the icon display shows one icon per guest device, taken from its entity.
       if (mode === "icon") devices.forEach((d) => people.push({ label: d.label, picture: "", icon: d.icon }));
-      else people.push({ label: guestLabel, picture: "", icon: "mdi:account-question" });
+      else people.push({ label: devices.length > 1 ? this._config.members.guest_label_plural : guestLabel, picture: "", icon: "mdi:account-question" });
     }
     const sig = JSON.stringify([mode, people]);
     if (box.dataset.sig === sig) return;
@@ -737,6 +741,7 @@ class RoomPresenceCard extends HTMLElement {
             { name: "attribute", selector: { text: {} } },
             { name: "unknown_label", selector: { text: {} } },
             { name: "guest_label", selector: { text: {} } },
+            { name: "guest_label_plural", selector: { text: {} } },
           ],
         },
         {
