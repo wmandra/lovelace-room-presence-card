@@ -5,6 +5,12 @@ row (list) or an image tile (grid). The room's name and picture come from its
 Home Assistant area, and the people in it can be shown as avatars, names or
 icons.
 
+It is made to go with the
+[UniFi Room Presence](https://github.com/wmandra/unifi_room_presence)
+integration, which keeps a *People* sensor for every room. With it the card needs
+no configuration. Its companion card for people is the
+[Person Presence Card](https://github.com/wmandra/lovelace-person-presence-card).
+
 > **Status:** early release. Options may change between versions.
 
 ## Features
