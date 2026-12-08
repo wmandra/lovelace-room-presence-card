@@ -31,7 +31,7 @@
 //     - name: bill
 //       entity: person.bill_mandra
 //       room: sensor.room_presence_bill  # optional: enables per-person "since"
-//   display_guests: true                 # show Guest when guest devices are placed in a room (People sensor `guests`)
+//   display_guests: true                 # show guest devices placed in a room (People sensor `guests`: their entity ids)
 //   show_since: true
 //   since: room                          # room | member | none
 //   scroll: auto                         # auto | always | never (see below)
@@ -384,11 +384,17 @@ class RoomPresenceCard extends HTMLElement {
     const occId = isPeople ? state.attributes.occupancy_sensor : null;
     const occState = occId ? this._hass.states[occId] : undefined;
     const parsed = this._parseMembers(state);
-    const guestsPlaced = isPeople && c.display_guests !== false && Array.isArray(state.attributes.guests) && state.attributes.guests.length > 0;
+    const guestIds = isPeople && c.display_guests !== false && Array.isArray(state.attributes.guests) ? state.attributes.guests.map(String) : [];
+    const guestsPlaced = guestIds.length > 0;
     const occupied = isPeople ? occState?.state === "on" || parsed.list.length > 0 || guestsPlaced : state?.state === "on";
     const { list, guest } = occupied ? (isPeople ? { list: parsed.list, guest: parsed.list.length === 0 } : parsed) : { list: [], guest: false };
     const members = list.map((k) => this._findPerson(k));
-    const showGuest = occupied && (guestsPlaced || (members.length === 0 && guest));
+    // Guest devices placed in the room, one entry each; "unknown" (the room is on, nobody placed) is one entry.
+    const guestDevices = guestIds.map((id) => {
+      const gs = this._hass.states[id];
+      return { label: gs?.attributes?.friendly_name || id, icon: gs?.attributes?.icon || "mdi:cellphone" };
+    });
+    const showGuest = occupied && !guestsPlaced && members.length === 0 && guest;
 
     let image = "";
     if (room.image) image = room.image;
@@ -421,6 +427,7 @@ class RoomPresenceCard extends HTMLElement {
       unavailable: !state,
       members,
       guest: showGuest,
+      guestDevices,
       image,
       icon: room.icon || area?.icon || state?.attributes?.icon || "mdi:door",
       sub,
@@ -517,7 +524,15 @@ class RoomPresenceCard extends HTMLElement {
   _fillMembers(box, item) {
     const mode = this._config.members.display;
     const people = item.members.map((m) => ({ label: m.label, picture: m.picture, icon: m.icon }));
-    if (item.guest) people.push({ label: this._config.members.unknown_label, picture: "", icon: "mdi:account-question" });
+    const guestLabel = this._config.members.unknown_label;
+    const devices = item.guestDevices || [];
+    if (item.guest) people.push({ label: guestLabel, picture: "", icon: "mdi:account-question" });
+    else if (devices.length) {
+      // One "Guest" in a name or avatar display, like the Occupied sensor's `names`;
+      // the icon display shows one icon per guest device, taken from its entity.
+      if (mode === "icon") devices.forEach((d) => people.push({ label: d.label, picture: "", icon: d.icon }));
+      else people.push({ label: guestLabel, picture: "", icon: "mdi:account-question" });
+    }
     const sig = JSON.stringify([mode, people]);
     if (box.dataset.sig === sig) return;
     box.dataset.sig = sig;
