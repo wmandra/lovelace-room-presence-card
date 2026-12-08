@@ -122,7 +122,7 @@ EVALUATE = """async()=>{
     devices:{d1:{area_id:'living_room'},dk:{area_id:'kitchen',name:'Kitchen'},dd:{area_id:'basement',name:'Den'},dh:{area_id:'living_room',name:'Hall'},dg:{name:'Gym'}}};
   const ah=()=>({states:ast,locale,...areg});
   e=mk({rooms:null},ah());
-  out.auto_rooms=qa(e,'.item').map(i=>[i.dataset.entity,i.querySelector('.name').textContent,i.className.includes('occupied'),[...i.querySelectorAll('.m')].map(m=>m.title),i.querySelector('.sub').textContent.replace(/\\d+:\\d+\\s?[AP]M/g,'T')]);
+  out.auto_rooms=qa(e,'.item').map(i=>[i.dataset.entity,i.querySelector('.name').textContent,i.className.includes('occupied'),[...i.querySelectorAll('.m')].map(m=>m.title),i.querySelector('.sub').textContent.replace(/\\d+:\\d+\\s?[AP]M/g,'T').replace(/^(Empty since|since) (Mon|Tue|Wed|Thu|Fri|Sat|Sun) /,'$1 ')]);
   out.auto_pictures=[...qa(e,'.item')[3].querySelectorAll('.m img')].map(i=>i.getAttribute('src'));
   e=mk({rooms:null,only_occupied:true},ah()); out.auto_only=qa(e,'.item').map(i=>i.dataset.entity);
   e=mk({rooms:[{entity:'sensor.room_presence_kitchen_people',name:'Galley'}]},ah());
