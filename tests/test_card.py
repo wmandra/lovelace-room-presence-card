@@ -130,6 +130,10 @@ EVALUATE = """async()=>{
   e=mk({rooms:null},ah()); const evp=[]; e.addEventListener('hass-more-info',x=>evp.push(x.detail.entityId)); q(e,'.item').click(); out.auto_tap=evp;
   e=mk({rooms:null},ah()); const ah2=ah(); ah2.states={...ast,'sensor.room_presence_den_people':S('1',{people:['person.chris'],occupancy_sensor:null},iso(1))}; e.hass=ah2;
   out.auto_update=[...qa(e,'.item')[0].querySelectorAll('.m')].map(m=>m.title);
+  const gst={...ast,'sensor.room_presence_gym_people':S('1',{people:['person.jess'],guests:['iPhone'],occupancy_sensor:null},iso(3)),'sensor.room_presence_den_people':S('0',{people:[],guests:['TV'],occupancy_sensor:null},iso(2))};
+  const gh=()=>({states:gst,locale,...areg});
+  e=mk({rooms:null},gh()); out.guests_on=qa(e,'.item').slice(0,2).map(i=>[i.className.includes('occupied'),[...i.querySelectorAll('.m')].map(m=>m.title)]);
+  e=mk({rooms:null,display_guests:false},gh()); out.guests_off=qa(e,'.item').slice(0,2).map(i=>[i.className.includes('occupied'),[...i.querySelectorAll('.m')].map(m=>m.title)]);
   out.auto_none=(()=>{const x=mk({rooms:null},hassBase()); return [qa(x,'.item').length,q(x,'.empty-text').hidden]})();
   out.auto_stub=customElements.get('room-presence-card').getStubConfig({states:{},entities:areg.entities});
   out.registered=window.customCards.some(c=>c.type==='room-presence-card');
@@ -239,6 +243,8 @@ async def main():
     t("auto: occupancy sensor on and nobody placed is a guest", [ar["sensor.room_presence_hall_people"][2], ar["sensor.room_presence_hall_people"][3]], [True, ["Guest"]])
     t("auto: empty room", [ar["sensor.room_presence_den_people"][2], ar["sensor.room_presence_den_people"][3], ar["sensor.room_presence_den_people"][4]], [False, [], "Empty since T"])
     t("auto: since uses the occupancy sensor when there is one", ar["sensor.room_presence_hall_people"][4].startswith("since "), True)
+    t("guest devices: Guest next to the people, and an occupied room with only a guest", o["guests_on"], [[True, ["Guest"]], [True, ["Jessica Mandra", "Guest"]]])
+    t("display_guests false ignores them", o["guests_off"], [[False, []], [True, ["Jessica Mandra"]]])
     t("auto: person pictures", o["auto_pictures"], ["/p/bill.png", "/p/chris.png"])
     t("auto: only_occupied", o["auto_only"], ["sensor.room_presence_gym_people", "sensor.room_presence_hall_people", "sensor.room_presence_kitchen_people"])
     t("a People sensor can be listed as a room", o["explicit_people"], ["Galley", ["Bill Mandra", "Chris Mandra"]])

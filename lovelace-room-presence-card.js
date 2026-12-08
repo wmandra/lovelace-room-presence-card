@@ -31,6 +31,7 @@
 //     - name: bill
 //       entity: person.bill_mandra
 //       room: sensor.room_presence_bill  # optional: enables per-person "since"
+//   display_guests: true                 # show Guest when guest devices are placed in a room (People sensor `guests`)
 //   show_since: true
 //   since: room                          # room | member | none
 //   scroll: auto                         # auto | always | never (see below)
@@ -56,6 +57,7 @@ const DEFAULTS = {
   floor: null,
   sort: "config",
   image: "area",
+  display_guests: true,
   show_since: true,
   since: "room",
   empty_text: "No rooms occupied",
@@ -382,10 +384,11 @@ class RoomPresenceCard extends HTMLElement {
     const occId = isPeople ? state.attributes.occupancy_sensor : null;
     const occState = occId ? this._hass.states[occId] : undefined;
     const parsed = this._parseMembers(state);
-    const occupied = isPeople ? occState?.state === "on" || parsed.list.length > 0 : state?.state === "on";
+    const guestsPlaced = isPeople && c.display_guests !== false && Array.isArray(state.attributes.guests) && state.attributes.guests.length > 0;
+    const occupied = isPeople ? occState?.state === "on" || parsed.list.length > 0 || guestsPlaced : state?.state === "on";
     const { list, guest } = occupied ? (isPeople ? { list: parsed.list, guest: parsed.list.length === 0 } : parsed) : { list: [], guest: false };
     const members = list.map((k) => this._findPerson(k));
-    const showGuest = occupied && members.length === 0 && guest;
+    const showGuest = occupied && (guestsPlaced || (members.length === 0 && guest));
 
     let image = "";
     if (room.image) image = room.image;
@@ -687,6 +690,7 @@ class RoomPresenceCard extends HTMLElement {
               { value: "name", label: "Name" },
             ]),
             select("image", [{ value: "area", label: "Area picture" }, { value: "none", label: "None" }]),
+            { name: "display_guests", selector: { boolean: {} } },
             { name: "show_since", selector: { boolean: {} } },
             select("since", [
               { value: "room", label: "Room" },
