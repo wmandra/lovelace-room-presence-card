@@ -84,6 +84,23 @@ EVALUATE = """async()=>{
   const au=document.createElement('room-presence-card'); box2.appendChild(au); au.setConfig({rooms}); au.hass=hassBase();
   out.auto=[au.getBoundingClientRect().height>150, lst.scrollTop===0];
 
+  // height option: fixed height, list scrolls, at every width
+  const mk0=mk;
+  out.height=(()=>{
+    const many=[];const mst={...base};for(let i=0;i<12;i++){many.push({entity:'binary_sensor.h'+i});mst['binary_sensor.h'+i]=S('on',{family_members:'empty'})}
+    const mk=(cfg)=>mk0(cfg,hassBase(mst));
+    const x=mk({rooms:many,height:200,title:'T'}); const l=q(x,'.list'),cs=getComputedStyle(l);
+    const r={px:[Math.round(x.getBoundingClientRect().height),Math.round(q(x,'ha-card').getBoundingClientRect().height),cs.overflowY,cs.overscrollBehaviorY,l.scrollHeight>l.clientHeight]};
+    r.title_top=Math.round(q(x,'.title').getBoundingClientRect().top-q(x,'ha-card').getBoundingClientRect().top);
+    r.str=Math.round(mk({rooms:many,height:'200'}).getBoundingClientRect().height);
+    r.vh=Math.round(mk({rooms:many,height:'25vh'}).getBoundingClientRect().height)===Math.round(innerHeight*0.25);
+    r.calc=Math.round(mk({rooms:many,height:'calc(100px + 50px)'}).getBoundingClientRect().height);
+    r.grid=(()=>{const g=mk({rooms:many,layout:'grid',height:200});const gl=q(g,'.list');return [Math.round(g.getBoundingClientRect().height),getComputedStyle(gl).overflowY,gl.scrollHeight>gl.clientHeight]})();
+    r.unset=Math.round(mk({rooms:many}).getBoundingClientRect().height)>400;
+    r.bad=[0,-5,'abc','12 parsecs',{}].map(v=>{try{document.createElement('room-presence-card').setConfig({rooms:[{entity:'a'}],height:v});return 'no error'}catch(er){return er.message.includes("'height'")?'error':er.message}});
+    r.unset_ok=['',null,undefined].map(v=>{try{document.createElement('room-presence-card').setConfig({rooms:[{entity:'a'}],height:v});return 'ok'}catch(er){return 'error'}});
+    return r})();
+
   // actions
   e=mk({}); const ev=[]; e.addEventListener('hass-more-info',x=>ev.push(x.detail.entityId));
   const r0=q(e,'.item'); r0.click(); r0.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true})); r0.dispatchEvent(new KeyboardEvent('keydown',{key:'a',bubbles:true}));
@@ -176,6 +193,11 @@ async def main():
             await page.set_viewport_size({"width": width, "height": 800})
             for mode in ("auto", "always", "never"):
                 o["scroll"][f"{mode}@{width}"] = await page.evaluate(SCROLL, {"scroll": mode})
+        o["height_phone"] = {}
+        for width in (1000, 500):
+            await page.set_viewport_size({"width": width, "height": 800})
+            for mode in ("auto", "never", "always"):
+                o["height_phone"][f"{mode}@{width}"] = await page.evaluate(SCROLL, {"scroll": mode, "height": 200})
         await page.set_viewport_size({"width": 700, "height": 800})
         o["scroll"]["bp@700"] = await page.evaluate(SCROLL, {"scroll": "auto", "scroll_breakpoint": 600})
         o["scroll"]["bp@700 high"] = await page.evaluate(SCROLL, {"scroll": "auto", "scroll_breakpoint": 900})
@@ -230,6 +252,17 @@ async def main():
     t("scroll never", [growing(sc["never@1000"]), growing(sc["never@500"])], [True, True])
     t("scroll breakpoint", [scrolling(sc["bp@700"]), growing(sc["bp@700 high"])], [True, True])
     t("bad scroll value", o["bad_scroll"], "error")
+    h = o["height"]
+    hp = o["height_phone"]
+    t("height scrolls at every width whatever scroll says", all([r["overflow"], r["height"], r["scrolls"]] == ["auto", 200, True] for r in hp.values()), True)
+    t("height: a number is pixels, the list scrolls inside", h["px"], [200, 200, "auto", "contain", True])
+    t("height: the title stays in place", h["title_top"], 8)
+    t("height: a numeric string is pixels", h["str"], 200)
+    t("height: CSS lengths", [h["vh"], h["calc"]], [True, 150])
+    t("height: grid layout scrolls too", h["grid"], [200, "auto", True])
+    t("height: unset keeps the card as tall as its content", h["unset"], True)
+    t("height: bad values are errors", h["bad"], ["error"] * 5)
+    t("height: empty values mean unset", h["unset_ok"], ["ok"] * 3)
     t("more-info on room sensor", o["more_info"], ["binary_sensor.k", "binary_sensor.k"])
     t("per-room action override", o["per_room"], [["/lovelace/rooms"], ["binary_sensor.b"]])
     t("action none", o["none"], [0, True])

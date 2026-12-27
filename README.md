@@ -120,6 +120,7 @@ A room sensor without that attribute simply shows no people.
 | `display_guests` | `true` | Show the guest devices placed in a room (the *People* sensor's `guests` attribute, a list of tracker entity ids) next to any people. Set `false` to ignore them. With `members.display` `name` or `avatar` they appear once, as `Guest` (the `guest_label`) or `Guests` (the `guest_label_plural`) for more than one device; with `icon` each guest device gets its own icon, taken from its entity. |
 | `show_since` | `true` | Show when the room became occupied or empty. |
 | `since` | `room` | `room`, `member` (each person's own time, needs `people[].room`), or `none`. |
+| `height` | none | A fixed card height: a number of pixels (`344`) or a CSS length (`"30vh"`, `"calc(100dvh - 105px)"`). The title stays put and the list scrolls inside the card, without chaining the scroll to the page. It applies at every screen width and takes the place of `scroll`. Unset, the card is as tall as its content (or follows `grid_options` rows, see below). |
 | `scroll` | `auto` | What a fixed card height does to a long list. `auto` scrolls the list inside the card on tablets and desktops and shows every room on phones; `always` and `never` do it at every width. |
 | `scroll_breakpoint` | `768` | Width in pixels at and above which `auto` scrolls. |
 | `empty_text` | `No rooms occupied` | Shown when no rooms are visible. Set to `""` to hide the card instead. |
@@ -171,6 +172,8 @@ Values are CSS colors, `var(--theme-variable)`, or bare theme names such as
 stays white so it remains readable.
 
 ## Card height
+
+The simplest way to fix the height is the `height` option (for example `height: 344`). The list then scrolls inside the card at every screen width, and `scroll` is ignored. If your dashboard shows different cards on phones and tablets with visibility rules, give each its own `height`.
 
 The card is as tall as its content by default. If you give it a fixed height with
 `grid_options` (for example `rows: 4`), the list scrolls inside the card on tablets

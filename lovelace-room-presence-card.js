@@ -36,6 +36,7 @@
 //   display_guests: true                 # show guest devices placed in a room (People sensor `guests`: their entity ids)
 //   show_since: true
 //   since: room                          # room | member | none
+//   height: 344                          # fixed card height (px or a CSS length); the list scrolls inside, at every width
 //   scroll: auto                         # auto | always | never (see below)
 //   scroll_breakpoint: 768               # px; with auto, the list scrolls at this width and above
 //   empty_text: No rooms occupied        # "" hides the card when nothing is shown
@@ -78,6 +79,20 @@ const DEFAULT_COLORS = {
   secondary: "var(--secondary-text-color)",
 };
 
+// 'height' is a number (px) or a CSS length such as "30vh" or "calc(100dvh - 105px)".
+// Returns the CSS value, or null when the option is not set.
+function presenceHeight(value) {
+  if (value === undefined || value === null || value === "") return null;
+  if (typeof value === "number" && value > 0) return `${value}px`;
+  if (typeof value === "string") {
+    const v = value.trim();
+    if (/^\d*\.?\d+$/.test(v) && Number(v) > 0) return `${v}px`;
+    if (/^\d*\.?\d+(px|rem|em|%|vh|vw|dvh|svh|lvh|vmin|vmax)$/.test(v) && parseFloat(v) > 0) return v;
+    if (/^calc\(.+\)$/.test(v)) return v;
+  }
+  throw new Error("room-presence-card: 'height' must be a number of pixels or a CSS length such as 344, \"30vh\" or \"calc(100dvh - 105px)\".");
+}
+
 class RoomPresenceCard extends HTMLElement {
   constructor() {
     super();
@@ -111,6 +126,7 @@ class RoomPresenceCard extends HTMLElement {
     check(config.image, ["area", "none"], "image");
     check(config.since, ["room", "member", "none"], "since");
     check(config.scroll, ["auto", "always", "never"], "scroll");
+    presenceHeight(config.height);
     check((config.members || {}).display, ["avatar", "name", "icon", "avatar_name"], "members.display");
 
     const members = {
@@ -189,7 +205,7 @@ class RoomPresenceCard extends HTMLElement {
     this.shadowRoot.innerHTML = `
       <style>
         :host {
-          display: block; min-width: 0; height: 100%;
+          display: block; min-width: 0; height: ${presenceHeight(c.height) || "100%"};
           --occ: ${this._color(c.colors.occupied)};
           --emp: ${this._color(c.colors.empty)};
           --nm: ${this._color(c.colors.name)};
@@ -272,7 +288,8 @@ class RoomPresenceCard extends HTMLElement {
   // breakpoint instead; "never" does so at every width.
   _noScrollCss() {
     const c = this._config;
-    if (c.scroll === "always") return "";
+    // A fixed height always scrolls, at every width.
+    if (c.scroll === "always" || presenceHeight(c.height)) return "";
     const rules = `
           :host { height: auto; }
           ha-card { height: auto; overflow: visible; }
