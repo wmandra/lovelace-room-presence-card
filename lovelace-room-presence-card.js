@@ -723,6 +723,7 @@ class RoomPresenceCard extends HTMLElement {
           flatten: true,
           schema: [
             { name: "only_occupied", selector: { boolean: {} } },
+            { name: "floor", selector: { floor: { multiple: true } } },
             select("sort", [
               { value: "config", label: "As listed" },
               { value: "occupied_first", label: "Occupied first" },
@@ -747,6 +748,7 @@ class RoomPresenceCard extends HTMLElement {
           schema: [
             select("layout", [{ value: "list", label: "List" }, { value: "grid", label: "Grid" }]),
             { name: "columns", selector: { number: { min: 1, max: 8, mode: "box" } } },
+            { name: "height", selector: { number: { min: 40, max: 2000, mode: "box", unit_of_measurement: "px" } } },
             select("image", [{ value: "area", label: "Area picture" }, { value: "none", label: "None" }]),
             select("scroll", [
               { value: "auto", label: "Auto (off on phones)" },
@@ -815,6 +817,10 @@ class RoomPresenceCard extends HTMLElement {
         },
       ],
       computeLabel: (schema) => schema.name.replace(/_/g, " ").replace(/^\w/, (m) => m.toUpperCase()),
+      computeHelper: (schema) => ({
+        floor: "Only rooms whose area is on these floors. Leave empty for every floor.",
+        height: "Fixed card height. A long list scrolls inside the card (see Scroll). Leave empty for as tall as the content. YAML also accepts a CSS length such as 30vh.",
+      })[schema.name],
     };
   }
 

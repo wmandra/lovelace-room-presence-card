@@ -163,6 +163,8 @@ EVALUATE = """async()=>{
   {const form=customElements.get('room-presence-card').getConfigForm();
    const names=(sch)=>sch.flatMap(i=>i.schema?names(i.schema):[i.name]);
    out.ed_groups=form.schema.filter(i=>i.type==='expandable').map(i=>[i.name,i.title,i.flatten===true,names(i.schema)]);
+   out.ed_floor=JSON.stringify(form.schema.find(i=>i.name==='behavior').schema.find(f=>f.name==='floor').selector);
+   out.ed_help=[form.computeHelper({name:'height'})!==undefined,form.computeHelper({name:'floor'})!==undefined,form.computeHelper({name:'title'})===undefined];
    out.ed_top=form.schema.filter(i=>i.type!=='expandable').map(i=>i.name);}
   return out;
 }"""
@@ -302,10 +304,12 @@ async def main():
     t("auto: stub config is empty when the integration is there", o["auto_stub"], {})
     t("registered", o["registered"], True)
     t("preview enabled", o["preview"], True)
+    t("floor is a multiple floor selector", o["ed_floor"], '{"floor":{"multiple":true}}')
+    t("floor and height have help text, other fields none", o["ed_help"], [True, True, True])
     t("editor top fields", o["ed_top"], ["title", "rooms", "people"])
     t("editor groups", o["ed_groups"], [
-        ["behavior", "Behavior", True, ["only_occupied", "sort", "display_guests", "show_since", "since", "empty_text"]],
-        ["appearance", "Appearance", True, ["layout", "columns", "image", "scroll", "scroll_breakpoint"]],
+        ["behavior", "Behavior", True, ["only_occupied", "floor", "sort", "display_guests", "show_since", "since", "empty_text"]],
+        ["appearance", "Appearance", True, ["layout", "columns", "height", "image", "scroll", "scroll_breakpoint"]],
         ["members", "Members", False, ["display", "attribute", "unknown_label", "guest_label", "guest_label_plural"]],
         ["colors", "Colors", False, ["occupied", "empty", "name", "secondary"]],
         ["interactions", "Interactions", True, ["tap_action", "hold_action", "double_tap_action"]],
