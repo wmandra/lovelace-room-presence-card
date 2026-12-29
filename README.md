@@ -27,7 +27,8 @@ no configuration. Its companion card for people is the
 - Filter by floor, sort by name or occupied first.
 - Colors accept CSS values or bare theme names (`red`, `primary`, `green`).
 - Card-level and per-room tap, hold and double-tap actions.
-- Visual editor support in the dashboard card editor.
+- Visual editor support in the dashboard card editor, with the options in collapsible groups: Behavior, Appearance, Members, Colors and Interactions.
+- Live preview in the card picker.
 
 ## Installation
 

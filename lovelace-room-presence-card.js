@@ -716,18 +716,18 @@ class RoomPresenceCard extends HTMLElement {
           },
         },
         {
-          type: "grid",
-          name: "",
+          type: "expandable",
+          name: "behavior",
+          title: "Behavior",
+          icon: "mdi:tune-variant",
+          flatten: true,
           schema: [
-            select("layout", [{ value: "list", label: "List" }, { value: "grid", label: "Grid" }]),
-            { name: "columns", selector: { number: { min: 1, max: 8, mode: "box" } } },
             { name: "only_occupied", selector: { boolean: {} } },
             select("sort", [
               { value: "config", label: "As listed" },
               { value: "occupied_first", label: "Occupied first" },
               { value: "name", label: "Name" },
             ]),
-            select("image", [{ value: "area", label: "Area picture" }, { value: "none", label: "None" }]),
             { name: "display_guests", selector: { boolean: {} } },
             { name: "show_since", selector: { boolean: {} } },
             select("since", [
@@ -735,19 +735,32 @@ class RoomPresenceCard extends HTMLElement {
               { value: "member", label: "Each person" },
               { value: "none", label: "None" },
             ]),
+            { name: "empty_text", selector: { text: {} } },
+          ],
+        },
+        {
+          type: "expandable",
+          name: "appearance",
+          title: "Appearance",
+          icon: "mdi:palette-outline",
+          flatten: true,
+          schema: [
+            select("layout", [{ value: "list", label: "List" }, { value: "grid", label: "Grid" }]),
+            { name: "columns", selector: { number: { min: 1, max: 8, mode: "box" } } },
+            select("image", [{ value: "area", label: "Area picture" }, { value: "none", label: "None" }]),
             select("scroll", [
               { value: "auto", label: "Auto (off on phones)" },
               { value: "always", label: "Always" },
               { value: "never", label: "Never" },
             ]),
             { name: "scroll_breakpoint", selector: { number: { min: 320, max: 2000, mode: "box", unit_of_measurement: "px" } } },
-            { name: "empty_text", selector: { text: {} } },
           ],
         },
         {
           type: "expandable",
           name: "members",
           title: "Members",
+          icon: "mdi:account-multiple-outline",
           schema: [
             select("display", [
               { value: "avatar", label: "Avatar" },
@@ -780,6 +793,7 @@ class RoomPresenceCard extends HTMLElement {
           type: "expandable",
           name: "colors",
           title: "Colors",
+          icon: "mdi:palette",
           schema: [
             { name: "occupied", selector: { ui_color: {} } },
             { name: "empty", selector: { ui_color: {} } },
@@ -787,9 +801,18 @@ class RoomPresenceCard extends HTMLElement {
             { name: "secondary", selector: { ui_color: {} } },
           ],
         },
-        { name: "tap_action", selector: { ui_action: {} } },
-        { name: "hold_action", selector: { ui_action: {} } },
-        { name: "double_tap_action", selector: { ui_action: {} } },
+        {
+          type: "expandable",
+          name: "interactions",
+          title: "Interactions",
+          icon: "mdi:gesture-tap",
+          flatten: true,
+          schema: [
+            { name: "tap_action", selector: { ui_action: {} } },
+            { name: "hold_action", selector: { ui_action: {} } },
+            { name: "double_tap_action", selector: { ui_action: {} } },
+          ],
+        },
       ],
       computeLabel: (schema) => schema.name.replace(/_/g, " ").replace(/^\w/, (m) => m.toUpperCase()),
     };
@@ -812,4 +835,5 @@ window.customCards.push({
   type: "room-presence-card",
   name: "Room Presence Card",
   description: "Shows who is in each room, with area pictures, as a list or grid.",
+  preview: true,
 });
